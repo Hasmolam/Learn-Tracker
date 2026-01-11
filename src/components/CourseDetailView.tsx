@@ -11,7 +11,8 @@ import {
     uploadExercise,
     syncExercisesFromGitHub,
     deleteCourse,
-    updateCourse
+    updateCourse,
+    importYoutubePlaylist
 } from '@/app/actions'
 import {
     ArrowLeft,
@@ -37,7 +38,9 @@ import {
     Play,
     FileCode,
     Github,
-    RefreshCw
+    RefreshCw,
+    Youtube,
+    Link2
 } from 'lucide-react'
 import { Reorder } from 'framer-motion'
 import Link from 'next/link'
@@ -538,24 +541,58 @@ function SyllabusTree({ items, courseId }: { items: any[], courseId: string }) {
 
             {/* Add New Section Form */}
             <div className="p-4 bg-zinc-900/30">
-                <form
-                    action={async (formData) => {
-                        await addSyllabusItem(courseId, formData.get('title') as string);
-                        (document.getElementById('add-section-form') as HTMLFormElement)?.reset();
-                    }}
-                    id="add-section-form"
-                    className="flex gap-3"
-                >
-                    <input
-                        name="title"
-                        placeholder="Add Main Topic (e.g. Fundamentals)..."
-                        className="input bg-zinc-950"
-                        required
-                    />
-                    <button type="submit" className="btn btn-secondary whitespace-nowrap">
-                        <Plus size={16} /> Add Section
-                    </button>
-                </form>
+                <div className="flex flex-col gap-4">
+                    {/* Add Main Topic */}
+                    <form
+                        action={async (formData) => {
+                            await addSyllabusItem(courseId, formData.get('title') as string);
+                            (document.getElementById('add-section-form') as HTMLFormElement)?.reset();
+                        }}
+                        id="add-section-form"
+                        className="flex gap-3"
+                    >
+                        <input
+                            name="title"
+                            placeholder="Add Main Topic (e.g. Fundamentals)..."
+                            className="input bg-zinc-950"
+                            required
+                        />
+                        <button type="submit" className="btn btn-secondary whitespace-nowrap">
+                            <Plus size={16} /> Add Section
+                        </button>
+                    </form>
+
+                    {/* Import YouTube Playlist */}
+                    <form
+                        action={async (formData) => {
+                            const url = formData.get('url') as string;
+                            if (!url) return;
+                            try {
+                                await importYoutubePlaylist(courseId, url);
+                                (document.getElementById('import-youtube-form') as HTMLFormElement)?.reset();
+                                alert('Playlist imported successfully!');
+                            } catch (e) {
+                                alert('Failed to import playlist. Check the URL and API Key.');
+                                console.error(e);
+                            }
+                        }}
+                        id="import-youtube-form"
+                        className="flex gap-3 pt-4 border-t border-zinc-900/50"
+                    >
+                        <div className="relative flex-1">
+                            <Youtube size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-red-500" />
+                            <input
+                                name="url"
+                                placeholder="Paste YouTube Playlist URL to auto-import topics..."
+                                className="input bg-zinc-950 pl-10 text-xs"
+                                required
+                            />
+                        </div>
+                        <button type="submit" className="btn btn-secondary whitespace-nowrap text-xs">
+                            Import Playlist
+                        </button>
+                    </form>
+                </div>
             </div>
 
             {items.length === 0 && (

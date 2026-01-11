@@ -134,6 +134,89 @@ export async function saveSettings(formData: FormData) {
     redirect('/')
 }
 
+// --- YouTube Actions ---
+
+export async function importYoutubePlaylist(courseId: string, playlistUrl: string) {
+    // 1. Extract Playlist ID
+    let playlistId = '';
+    try {
+        const urlObj = new URL(playlistUrl);
+        playlistId = urlObj.searchParams.get('list') || '';
+    } catch {
+        // Maybe user just pasted ID?
+        playlistId = playlistUrl;
+    }
+
+    if (!playlistId) throw new Error('Invalid Playlist URL');
+
+    const apiKey = process.env.YOUTUBE_API_KEY;
+    if (!apiKey) throw new Error('YouTube API Key not configured');
+
+    const apiUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${playlistId}&key=${apiKey}`;
+
+    const res = await fetch(apiUrl);
+    if (!res.ok) {
+        const error = await res.text();
+        console.error("YouTube API Error:", error);
+        throw new Error('Failed to fetch playlist items');
+    }
+
+    const data = await res.json();
+    const items = data.items || [];
+
+    if (items.length === 0) return;
+
+    // 2. Fetch Playlist Details (for Title)
+    const playlistDetailsUrl = `https://www.googleapis.com/youtube/v3/playlists?part=snippet&id=${playlistId}&key=${apiKey}`;
+    const detailsRes = await fetch(playlistDetailsUrl);
+    let playlistTitle = 'YouTube Playlist';
+
+    if (detailsRes.ok) {
+        const detailsData = await detailsRes.json();
+        if (detailsData.items && detailsData.items.length > 0) {
+            playlistTitle = detailsData.items[0].snippet.title;
+        }
+    }
+
+    // 3. Create Parent Syllabus Item
+    // Get max order for root items
+    const lastRootItem = await prisma.syllabusItem.findFirst({
+        where: { courseId, parentId: null },
+        orderBy: { order: 'desc' }
+    });
+    const rootOrder = lastRootItem ? lastRootItem.order + 1 : 0;
+
+    const parentItem = await prisma.syllabusItem.create({
+        data: {
+            courseId,
+            title: playlistTitle,
+            order: rootOrder,
+            parentId: null
+        }
+    });
+
+    // 4. Create Syllabus Items (Children)
+    let childOrder = 0;
+    for (const item of items) {
+        const title = item.snippet?.title;
+        // Skip "Private video" or deleted
+        if (!title || title === 'Private video' || title === 'Deleted video') continue;
+
+        await prisma.syllabusItem.create({
+            data: {
+                courseId,
+                title,
+                order: childOrder++,
+                parentId: parentItem.id // Link to new parent
+            }
+        });
+    }
+
+    // 5. Sync
+    await syncCourse(courseId);
+    revalidatePath(`/courses/${courseId}`);
+}
+
 export async function addSyllabusItem(courseId: string, title: string, parentId?: string) {
     // Get max order
     const lastItem = await prisma.syllabusItem.findFirst({
