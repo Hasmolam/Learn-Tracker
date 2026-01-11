@@ -1,0 +1,52 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ... (Course model)
+model Course {
+  id          String         @id @default(uuid())
+  title       String
+  url         String?
+  imageUrl    String?
+  tags        String[] // Stored as array in PostgreSQL
+  progress    Int            @default(0)
+  syllabus    SyllabusItem[]
+  exercises   Exercise[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model Exercise {
+  id        String   @id @default(uuid())
+  name      String   
+  path      String   // Relative path in the repo (e.g. exercises/folder/file.js)
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+
+model SyllabusItem {
+  id          String  @id @default(uuid())
+  title       String
+  isCompleted Boolean @default(false)
+  courseId    String
+  course      Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  order       Int     @default(0)
+  parentId    String?
+  parent      SyllabusItem? @relation("SyllabusHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children    SyllabusItem[] @relation("SyllabusHierarchy")
+}
+
+model UserConfig {
+  id          String  @id @default("config")
+  githubToken String?
+  repoName    String?
+  username    String?
+}
