@@ -11,6 +11,7 @@ datasource db {
 model Course {
   id          String         @id @default(uuid())
   title       String
+  description String?        // For README introduction
   url         String?
   imageUrl    String?
   tags        String[] // Stored as array in PostgreSQL
@@ -20,6 +21,8 @@ model Course {
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 }
+
+// ... (Exercise and SyllabusItem models remain same)
 
 model Exercise {
   id        String   @id @default(uuid())
@@ -45,8 +48,10 @@ model SyllabusItem {
 }
 
 model UserConfig {
-  id          String  @id @default("config")
-  githubToken String?
-  repoName    String?
-  username    String?
+  id                 String  @id @default("config")
+  githubToken        String?
+  repoName           String?
+  username           String?
+  profileTitle       String? @default("🚀 Learn Tracker Portfolio")
+  profileDescription String?
 }

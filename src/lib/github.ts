@@ -78,14 +78,19 @@ export class GitHubService {
         // For now, doing nothing as updateCourseReadme will create the folder.
     }
 
-    async updateMainReadme(courses: any[]) {
-        const header = `# 🚀 Learn Tracker Portfolio\n\nAutomated learning portfolio tracked via Learn Tracker.\n\n`;
+    async updateMainReadme(courses: any[], config?: any) {
+        const title = config?.profileTitle || '🚀 Learn Tracker Portfolio';
+        const description = config?.profileDescription || 'Automated learning portfolio tracked via Learn Tracker.';
+
+        const header = `# ${title}\n\n${description}\n\n`;
         const tableHeader = `| Course | Progress | Status | Verification |\n|---|---|---|---|\n`;
 
         const rows = courses.map((c: any) => {
             const status = c.progress === 100 ? '✅ Completed' : '🚧 In Progress';
-            const link = `[${c.title}](./Courses/${c.title.replace(/ /g, '%20')})`;
-            return `| ${link} | ![Progress](https://geps.dev/progress/${c.progress}) | ${status} | [View](./Courses/${c.title.replace(/ /g, '%20')}) |`;
+            // Use %20 for spaces in links
+            const coursePath = `./Courses/${c.title.replace(/ /g, '%20')}`;
+            const link = `[${c.title}](${coursePath})`;
+            return `| ${link} | ![Progress](https://geps.dev/progress/${c.progress}) | ${status} | [View](${coursePath}) |`;
         }).join('\n');
 
         const content = header + tableHeader + rows;
@@ -95,16 +100,52 @@ export class GitHubService {
     async updateCourseReadme(course: any, syllabus: any[]) {
         const header = `# ${course.title}\n\n`;
         const progressParam = `![Progress](https://geps.dev/progress/${course.progress})`;
-        const desc = `Current Progress: ${course.progress}%\n\n${progressParam}\n\n`;
+        const descText = course.description ? `${course.description}\n\n` : '';
+        const desc = `Current Progress: ${course.progress}%\n\n${progressParam}\n\n${descText}`;
 
-        const syllabusList = `## 📚 Syllabus\n\n` + syllabus.map((item: any) => {
-            return `- [${item.isCompleted ? 'x' : ' '}] ${item.title}`;
-        }).join('\n');
+        // Format Syllabus: 
+        // Main topics (no parent) -> ### Title
+        // Sub topics (has parent) -> - [ ] Title
+        let syllabusContent = `## 📚 Syllabus\n\n`;
+
+        // Sort items by order
+        const sortedItems = [...syllabus].sort((a, b) => a.order - b.order);
+        const mainTopics = sortedItems.filter(i => !i.parentId);
+
+        for (const topic of mainTopics) {
+            // Add Main Topic Header (formatted as H3 to distinguish from Section Header H2)
+            // Or use H3? Let's use H3.
+            syllabusContent += `### ${topic.title}\n`;
+
+            // Find Sub-topics
+            const subTopics = sortedItems.filter(i => i.parentId === topic.id);
+            if (subTopics.length > 0) {
+                syllabusContent += subTopics.map(item => {
+                    return `- [${item.isCompleted ? 'x' : ' '}] ${item.title}`;
+                }).join('\n') + '\n'; // Add newline after list
+            }
+            // If no subtopics, maybe main topic has checkmark? Logic:
+            // "Kurs bazlı readmelerde üst topicler'de normal topic gibi gösteriliyor böyle olmasın."
+            // This means main topics should NOT be checklist items. They are Headers.
+            // But if there are no children, does it track progress itself?
+            // For now, only children are checklist items. 
+            // If main topic stands alone without children, it's just a section header.
+
+            syllabusContent += '\n'; // Separator
+        }
+
+        // Handle orphaned items if any (shouldn't happen in tree logic but good for safety)
+        const orphaned = sortedItems.filter(i => i.parentId && !syllabus.find(p => p.id === i.parentId));
+        if (orphaned.length > 0) {
+            syllabusContent += `### Other\n`;
+            syllabusContent += orphaned.map(item => `- [${item.isCompleted ? 'x' : ' '}] ${item.title}`).join('\n') + '\n';
+        }
+
 
         const fileListHeader = `\n\n## 📂 Exercises & Files\n\nCheck the [exercises](./exercises) folder for code and artifacts.`;
 
-        const content = header + desc + syllabusList + fileListHeader;
-        const safeTitle = course.title.replace(/ /g, ' '); // Clean chars if needed, but standard space is usually fine or encoded
+        const content = header + desc + syllabusContent + fileListHeader;
+        const safeTitle = course.title.replace(/ /g, ' ');
         await this.createOrUpdateFile(`Courses/${safeTitle}/README.md`, content, `Update ${course.title} Progress`);
     }
 

@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma'
 import { GitHubService } from '@/lib/github'
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 
 // Helper to get GitHub Service based on DB config
 async function getGitHubService() {
@@ -50,22 +51,20 @@ export async function deleteCourse(courseId: string) {
     return course;
 }
 
-export async function updateCourse(courseId: string, data: FormData) {
-    const title = data.get('title') as string;
-    const url = data.get('url') as string;
+export async function updateCourse(id: string, formData: FormData) {
+    const title = formData.get('title') as string
+    const url = formData.get('url') as string
+    const description = formData.get('description') as string
 
-    const course = await prisma.course.update({
-        where: { id: courseId },
-        data: { title, url }
-    });
+    await prisma.course.update({
+        where: { id },
+        data: { title, url, description }
+    })
 
-    try {
-        await syncCourse(courseId);
-    } catch (e) { console.error(e) }
+    await syncCourse(id);
 
-    revalidatePath(`/courses/${courseId}`);
-    revalidatePath('/');
-    return course;
+    revalidatePath(`/courses/${id}`)
+    revalidatePath('/')
 }
 
 
@@ -84,14 +83,14 @@ export async function createCourse(data: FormData) {
     })
 
     // Sync with GitHub
-    // Sync with GitHub
     try {
         const gh = await getGitHubService()
         if (gh) {
             await gh.updateCourseReadme(course, [])
             // Also update main readme
             const allCourses = await prisma.course.findMany();
-            await gh.updateMainReadme(allCourses);
+            const config = await prisma.userConfig.findUnique({ where: { id: 'config' } });
+            await gh.updateMainReadme(allCourses, config || undefined);
         }
     } catch (error) {
         console.error("GitHub Sync Error (Create Course):", error);
@@ -102,30 +101,59 @@ export async function createCourse(data: FormData) {
     return course
 }
 
-export async function addSyllabusItem(courseId: string, title: string, parentId?: string) {
-    // Determine new order: Max order of siblings + 1
-    const lastItem = await prisma.syllabusItem.findFirst({
-        where: {
-            courseId,
-            parentId: parentId || null
-        },
-        orderBy: { order: 'desc' },
-        select: { order: true }
-    });
+export async function saveSettings(formData: FormData) {
+    const githubToken = formData.get('githubToken') as string
+    const repoName = formData.get('repoName') as string
+    const username = formData.get('username') as string
+    const profileTitle = formData.get('profileTitle') as string
+    const profileDescription = formData.get('profileDescription') as string
 
-    const newOrder = (lastItem?.order ?? -1) + 1;
+    await prisma.userConfig.upsert({
+        where: { id: 'config' },
+        update: { githubToken, repoName, username, profileTitle, profileDescription },
+        create: { id: 'config', githubToken, repoName, username, profileTitle, profileDescription }
+    })
+
+    // Trigger global update with new settings immediately?
+    // Good idea to ensure title/desc change reflects on GitHub.
+    // We need to fetch all courses first.
+    try {
+        const gh = await getGitHubService();
+        if (gh) {
+            const courses = await prisma.course.findMany({
+                orderBy: { updatedAt: 'desc' } // Good to order by recent
+            });
+            const config = { profileTitle, profileDescription };
+            await gh.updateMainReadme(courses, config);
+        }
+    } catch (e) {
+        console.error("Failed to update Main README after settings save:", e);
+    }
+
+    revalidatePath('/settings')
+    redirect('/')
+}
+
+export async function addSyllabusItem(courseId: string, title: string, parentId?: string) {
+    // Get max order
+    const lastItem = await prisma.syllabusItem.findFirst({
+        where: { courseId, parentId: parentId || null },
+        orderBy: { order: 'desc' }
+    });
+    const order = lastItem ? lastItem.order + 1 : 0;
 
     const item = await prisma.syllabusItem.create({
         data: {
             title,
             courseId,
-            parentId,
-            order: newOrder
+            order,
+            parentId: parentId || null // Ensure null if undefined
         }
     })
 
     // Sync
     await syncCourse(courseId);
+
     revalidatePath(`/courses/${courseId}`)
     return item;
 }
@@ -373,9 +401,13 @@ async function syncCourse(courseId: string) {
     if (course) {
         try {
             await gh.updateCourseReadme(course, course.syllabus);
+
+            // Get Config for Main Readme Titles
+            const configData = await prisma.userConfig.findUnique({ where: { id: 'config' } });
+
             // Optimize: Maybe only update Main Readme sometimes? For now doing it always for consistency
             const allCourses = await prisma.course.findMany();
-            await gh.updateMainReadme(allCourses);
+            await gh.updateMainReadme(allCourses, configData);
         } catch (error) {
             console.error("GitHub Sync Error (Sync Course):", error);
         }
@@ -457,16 +489,4 @@ export async function syncAllCourses() {
     }
 }
 
-export async function saveSettings(formData: FormData) {
-    const githubToken = formData.get('githubToken') as string
-    const repoName = formData.get('repoName') as string
-    const username = formData.get('username') as string
 
-    await prisma.userConfig.upsert({
-        where: { id: 'config' },
-        update: { githubToken, repoName, username },
-        create: { id: 'config', githubToken, repoName, username }
-    })
-
-    revalidatePath('/settings')
-}

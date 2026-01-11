@@ -10,7 +10,14 @@ const navItems = [
     { name: 'Settings', href: '/settings', icon: Settings },
 ]
 
-export default function Sidebar() {
+interface SidebarProps {
+    config?: {
+        username: string | null;
+        repoName: string | null;
+    } | null;
+}
+
+export default function Sidebar({ config }: SidebarProps) {
     const pathname = usePathname()
 
     return (
@@ -46,7 +53,11 @@ export default function Sidebar() {
             </nav>
 
             <div className="p-4 border-t border-zinc-900">
-                <a href="https://github.com" target="_blank" className="flex items-center gap-3 px-3 py-2 text-zinc-500 hover:text-zinc-300 transition-colors text-sm font-medium">
+                <a
+                    href={config?.username && config?.repoName ? `https://github.com/${config.username}/${config.repoName}` : 'https://github.com'}
+                    target="_blank"
+                    className="flex items-center gap-3 px-3 py-2 text-zinc-500 hover:text-zinc-300 transition-colors text-sm font-medium"
+                >
                     <Github size={16} />
                     <span>GitHub Repo</span>
                 </a>

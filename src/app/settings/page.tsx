@@ -39,21 +39,45 @@ export default async function SettingsPage() {
                     <h2 className="text-lg font-medium text-white">Repository Details</h2>
                     <div className="card p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <label className="text-sm font-medium text-zinc-300">Username</label>
+                            <label className="text-sm font-medium text-zinc-300">GitHub Username</label>
                             <input
                                 name="username"
                                 defaultValue={config?.username || ''}
-                                placeholder="octocat"
+                                placeholder="yourusername"
                                 className="input"
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-sm font-medium text-zinc-300">Repo Name</label>
+                            <label className="text-sm font-medium text-zinc-300">Repository Name</label>
                             <input
                                 name="repoName"
                                 defaultValue={config?.repoName || ''}
-                                placeholder="learning-tracker"
+                                placeholder="learntracker"
                                 className="input"
+                            />
+                        </div>
+                    </div>
+                </section>
+
+                <section className="space-y-4">
+                    <h2 className="text-lg font-medium text-white">README.md Configuration</h2>
+                    <div className="card p-6 space-y-4">
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium text-zinc-300">Profile / Main Title</label>
+                            <input
+                                name="profileTitle"
+                                defaultValue={config?.profileTitle || '🚀 Learn Tracker Portfolio'}
+                                placeholder="e.g. My Learning Portfolio"
+                                className="input"
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium text-zinc-300">Profile Description</label>
+                            <textarea
+                                name="profileDescription"
+                                defaultValue={config?.profileDescription || ''}
+                                placeholder="Automated learning portfolio tracked via Learn Tracker."
+                                className="input min-h-[80px]"
                             />
                         </div>
                     </div>

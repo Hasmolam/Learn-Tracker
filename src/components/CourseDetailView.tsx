@@ -142,6 +142,15 @@ export default function CourseDetailView({ course, config }: { course: any, conf
                                 <label className="text-xs font-medium text-zinc-400">Course URL</label>
                                 <input name="url" defaultValue={course.url || ''} className="input" />
                             </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-medium text-zinc-400">README Description (Intro)</label>
+                                <textarea
+                                    name="description"
+                                    defaultValue={course.description || ''}
+                                    className="input min-h-[80px]"
+                                    placeholder="Brief introduction for this course..."
+                                />
+                            </div>
                             <div className="flex justify-end gap-2 mt-2">
                                 <button type="button" onClick={() => setIsEditingCourse(false)} className="btn btn-ghost">Cancel</button>
                                 <button type="submit" className="btn btn-primary">Save Changes</button>
@@ -168,9 +177,10 @@ export default function CourseDetailView({ course, config }: { course: any, conf
                 )}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Main Content: Syllabus */}
-                <div className="lg:col-span-2 space-y-6">
+            {/* Main Content */}
+            <div className="space-y-12">
+                {/* Syllabus Section */}
+                <div className="space-y-6">
                     <div className="flex items-center justify-between">
                         <h2 className="text-lg font-semibold text-white">Syllabus</h2>
                         <span className="text-xs text-zinc-500">{course.syllabus.filter((i: any) => i.isCompleted).length} / {course.syllabus.length} completed</span>
@@ -181,111 +191,87 @@ export default function CourseDetailView({ course, config }: { course: any, conf
                     </div>
                 </div>
 
-                <div className="space-y-6">
-                    <div className="card p-5 space-y-4">
-                        <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-medium text-white flex items-center gap-2">
-                                <FolderGit2 size={16} /> GitHub Sync
-                            </h3>
+                {/* Exercises List Section */}
+                <div className="border-t border-zinc-900 pt-8">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                        <h2 className="text-xl font-semibold text-white flex items-center gap-2">
+                            <FileIcon size={20} className="text-blue-500" />
+                            Uploaded Exercises
+                        </h2>
+
+                        <div className="flex items-center gap-2">
+                            {/* Sync Button */}
                             <button
                                 onClick={handleSync}
                                 disabled={isSyncing}
                                 className={clsx(
-                                    "p-1.5 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors",
-                                    isSyncing && "animate-spin text-blue-500"
+                                    "btn btn-secondary text-xs h-9",
+                                    isSyncing && "opacity-75 cursor-not-allowed"
                                 )}
                                 title="Sync from GitHub"
                             >
-                                <RefreshCw size={14} />
+                                <RefreshCw size={14} className={clsx("mr-2", isSyncing && "animate-spin")} />
+                                {isSyncing ? 'Syncing...' : 'Sync GitHub'}
                             </button>
-                        </div>
-                        <div className="text-sm text-zinc-400">
-                            <p className="mb-2">Your progress is automatically synced to:</p>
-                            <code className="block bg-zinc-950 px-2 py-1 rounded border border-zinc-800 text-xs font-mono truncate">
-                                {course.title.replace(/ /g, '-')}
-                            </code>
-                        </div>
-                        <div className="flex items-center gap-2 text-xs text-green-500 bg-green-500/10 px-2 py-1.5 rounded border border-green-500/20 w-fit">
-                            <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
-                            <span>System Operational</span>
+
+                            {/* Upload Files Button */}
+                            <button
+                                onClick={() => {
+                                    setUploadTarget("");
+                                    fileInputRef.current?.click();
+                                }}
+                                className="btn btn-secondary text-xs h-9"
+                            >
+                                <Upload size={14} className="mr-2" /> Upload Files
+                            </button>
+
+                            {/* Upload Folder Button */}
+                            <label className="btn btn-secondary text-xs h-9 cursor-pointer">
+                                <Folder size={14} className="mr-2" /> Upload Folder
+                                <input
+                                    type="file"
+                                    className="hidden"
+                                    // @ts-expect-error webkitdirectory is supported
+                                    webkitdirectory=""
+                                    directory=""
+                                    multiple
+                                    onChange={(e) => e.target.files && handleUpload(e.target.files)}
+                                />
+                            </label>
                         </div>
                     </div>
 
-                    <div
-                        onClick={() => fileInputRef.current?.click()}
-                        className={clsx(
-                            "card p-5 flex flex-col items-center justify-center text-center space-y-3 min-h-[200px] border-dashed transition-all cursor-pointer group hover:bg-zinc-900/80 hover:border-zinc-700",
-                            isUploading && "opacity-50 pointer-events-none"
-                        )}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                            e.preventDefault();
-                            if (e.dataTransfer.files) handleUpload(e.dataTransfer.files);
-                        }}
-                    >
-                        {/* Standard File Input */}
-                        <input
-                            type="file"
-                            className="hidden"
-                            ref={fileInputRef}
-                            multiple
-                            onChange={(e) => e.target.files && handleUpload(e.target.files, uploadTarget)}
-                        />
+                    {/* Hidden Standard File Input for "Upload Files" button */}
+                    <input
+                        type="file"
+                        className="hidden"
+                        ref={fileInputRef}
+                        multiple
+                        onChange={(e) => e.target.files && handleUpload(e.target.files, uploadTarget)}
+                    />
 
-                        <div className="p-3 bg-zinc-900 rounded-full group-hover:scale-110 transition-transform">
-                            {isUploading ? <Loader2 size={24} className="animate-spin text-blue-500" /> : <Upload size={24} className="text-zinc-600 group-hover:text-blue-500" />}
-                        </div>
-                        <div>
-                            <p className="text-sm font-medium text-zinc-300">
-                                {isUploading ? 'Uploading...' : 'Upload Exercises'}
-                            </p>
-                            <p className="text-xs text-zinc-500 mt-1">
-                                {isUploading ? 'Syncing to GitHub...' : 'Drag files here or click to upload'}
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Folder Upload Helper */}
-                    <div className="text-center">
-                        <label className="text-xs text-zinc-500 cursor-pointer hover:text-white transition-colors">
-                            Want to upload a folder?
-                            <input
-                                type="file"
-                                className="hidden"
-                                // @ts-expect-error webkitdirectory is non-standard but supported
-                                webkitdirectory=""
-                                directory=""
-                                multiple
-                                onChange={(e) => e.target.files && handleUpload(e.target.files)}
+                    {course.exercises && course.exercises.length > 0 ? (
+                        <div className="card p-2 bg-zinc-900/30">
+                            <FileTree
+                                exercises={course.exercises}
+                                config={config}
+                                onUploadClick={handleFolderUploadClick}
+                                onUploadDrop={handleUpload}
                             />
-                            <span className="ml-1 underline">Click here</span>
-                        </label>
-                    </div>
+                        </div>
+                    ) : (
+                        <div
+                            className="text-center py-12 bg-zinc-900/20 rounded-xl border border-dashed border-zinc-800 cursor-pointer hover:bg-zinc-900/40 transition-colors"
+                            onClick={() => fileInputRef.current?.click()}
+                        >
+                            <div className="flex justify-center mb-3">
+                                <Upload size={32} className="text-zinc-600" />
+                            </div>
+                            <p className="text-zinc-500">No exercises uploaded yet.</p>
+                            <p className="text-xs text-zinc-600 mt-1">Click to upload or drag and drop files here.</p>
+                        </div>
+                    )}
                 </div>
-            </div>
-
-            {/* Exercises List Section */}
-            <div className="mt-12 border-t border-zinc-900 pt-8">
-                <h2 className="text-xl font-semibold text-white mb-6 flex items-center gap-2">
-                    <FileIcon size={20} className="text-blue-500" />
-                    Uploaded Exercises
-                </h2>
-
-                {course.exercises && course.exercises.length > 0 ? (
-                    <div className="card p-2 bg-zinc-900/30">
-                        <FileTree
-                            exercises={course.exercises}
-                            config={config}
-                            onUploadClick={handleFolderUploadClick}
-                            onUploadDrop={handleUpload}
-                        />
-                    </div>
-                ) : (
-                    <div className="text-center py-12 bg-zinc-900/20 rounded-xl border border-dashed border-zinc-800">
-                        <p className="text-zinc-500">No exercises uploaded yet.</p>
-                        <p className="text-xs text-zinc-600 mt-1">Upload files using the panel on the right.</p>
-                    </div>
-                )}
             </div>
         </div>
     )
